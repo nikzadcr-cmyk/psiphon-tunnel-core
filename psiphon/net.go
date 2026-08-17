@@ -448,7 +448,7 @@ func NewResolver(config *Config, deviceBinder DeviceBinder) *resolver.Resolver {
 		}
 	}
 
-	return resolver.NewResolver(networkConfig, config.GetNetworkID())
+	return resolver.NewResolver(networkConfig, config.GetNetworkID(), config.FrontingIPOverrides)
 }
 
 // UntunneledResolveIP is used to resolve domains for untunneled dials,

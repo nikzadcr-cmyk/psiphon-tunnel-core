@@ -293,6 +293,11 @@ func (r *ResolveParameters) setQNameMismatches(mismatches int) {
 type Resolver struct {
 	networkConfig *NetworkConfig
 
+	// frontingIPOverrides maps a fronting dial address hostname to a list
+	// of IP addresses to dial in place of resolving the hostname. See
+	// Config.FrontingIPOverrides.
+	frontingIPOverrides map[string][]string
+
 	mutex             sync.Mutex
 	networkID         string
 	hasIPv6Route      bool
@@ -322,11 +327,17 @@ func newResolverMetrics() resolverMetrics {
 }
 
 // NewResolver creates a new Resolver instance.
-func NewResolver(networkConfig *NetworkConfig, networkID string) *Resolver {
+// frontingIPOverrides, if non-nil, maps fronting dial address hostnames to
+// lists of IP addresses to use in place of DNS resolution.
+func NewResolver(
+	networkConfig *NetworkConfig,
+	networkID string,
+	frontingIPOverrides map[string][]string) *Resolver {
 
 	r := &Resolver{
-		networkConfig: networkConfig,
-		metrics:       newResolverMetrics(),
+		networkConfig:       networkConfig,
+		frontingIPOverrides: frontingIPOverrides,
+		metrics:             newResolverMetrics(),
 	}
 
 	// updateNetworkState will initialize the cache and network state,
@@ -385,6 +396,20 @@ func (r *Resolver) MakeResolveParameters(
 				params.PreresolvedIPAddress = IP.String()
 				params.PreresolvedDomain = frontingDialDomain
 			}
+		}
+	}
+
+	// When a client-side fronting IP override is configured for the fronting
+	// dial domain, use a specific IP address from the override list in place
+	// of DNS resolution. A random IP is selected for each dial attempt, so
+	// failed attempts naturally rotate through the list. The override takes
+	// precedence over the tactics-based pre-resolved IP address above.
+	if frontingDialDomain != "" && len(r.frontingIPOverrides[frontingDialDomain]) > 0 {
+		IPs := r.frontingIPOverrides[frontingDialDomain]
+		index := prng.Intn(len(IPs))
+		if net.ParseIP(IPs[index]) != nil {
+			params.PreresolvedIPAddress = IPs[index]
+			params.PreresolvedDomain = frontingDialDomain
 		}
 	}
 

@@ -137,7 +137,7 @@ func runInproxyBrokerDialParametersTest(t *testing.T) error {
 	if err != nil {
 		return errors.Trace(err)
 	}
-	config.SetResolver(resolver.NewResolver(&resolver.NetworkConfig{}, networkID))
+	config.SetResolver(resolver.NewResolver(&resolver.NetworkConfig{}, networkID, nil))
 
 	manager = NewInproxyBrokerClientManager(config, isProxy, tlsCache)
 
@@ -196,7 +196,7 @@ func runInproxyBrokerDialParametersTest(t *testing.T) error {
 	previousNetworkID := networkID
 	networkID = "NETWORK2"
 	config.networkIDGetter = newCachingNetworkIDGetter(config, newStaticNetworkIDGetter(networkID))
-	config.SetResolver(resolver.NewResolver(&resolver.NetworkConfig{}, networkID))
+	config.SetResolver(resolver.NewResolver(&resolver.NetworkConfig{}, networkID, nil))
 
 	brokerClient, brokerDialParams, err = manager.GetBrokerClient(networkID)
 	if err != nil {
@@ -299,7 +299,7 @@ func runInproxyBrokerDialParametersTest(t *testing.T) error {
 	if err != nil {
 		return errors.Trace(err)
 	}
-	config.SetResolver(resolver.NewResolver(&resolver.NetworkConfig{}, networkID))
+	config.SetResolver(resolver.NewResolver(&resolver.NetworkConfig{}, networkID, nil))
 
 	manager = NewInproxyBrokerClientManager(config, isProxy, tlsCache)
 
@@ -344,7 +344,7 @@ func runInproxySTUNDialParametersTest() error {
 	if err != nil {
 		return errors.Trace(err)
 	}
-	config.SetResolver(resolver.NewResolver(&resolver.NetworkConfig{}, networkID))
+	config.SetResolver(resolver.NewResolver(&resolver.NetworkConfig{}, networkID, nil))
 
 	p := config.GetParameters().Get()
 	defer p.Close()

@@ -94,7 +94,7 @@ func runTestMakeResolveParameters() error {
 		return errors.Trace(err)
 	}
 
-	resolver := NewResolver(&NetworkConfig{}, "")
+	resolver := NewResolver(&NetworkConfig{}, "", nil)
 	defer resolver.Stop()
 
 	resolverParams, err := resolver.MakeResolveParameters(
@@ -259,7 +259,7 @@ func runTestResolver() error {
 
 	networkID := "networkID-1"
 
-	resolver := NewResolver(networkConfig, networkID)
+	resolver := NewResolver(networkConfig, networkID, nil)
 	defer resolver.Stop()
 
 	params := &ResolveParameters{
@@ -754,7 +754,7 @@ func runTestPublicDNSServers() ([]net.IP, string, error) {
 
 	networkID := "networkID-1"
 
-	resolver := NewResolver(networkConfig, networkID)
+	resolver := NewResolver(networkConfig, networkID, nil)
 	defer resolver.Stop()
 
 	params := &ResolveParameters{
@@ -922,4 +922,50 @@ func (s *testDNSServer) getRequestCount() int {
 func (s *testDNSServer) stop() {
 	s.server.PacketConn.Close()
 	s.server.Shutdown()
+}
+
+func TestFrontingIPOverrides(t *testing.T) {
+
+	overrides := map[string][]string{
+		"front.example-cdn.net": {"203.0.113.10", "198.51.100.20"},
+		"bad.example-cdn.net":   {"not-an-ip"},
+	}
+
+	resolver := NewResolver(&NetworkConfig{}, "", overrides)
+
+	p, err := parameters.NewParameters(nil)
+	if err != nil {
+		t.Fatalf("NewParameters failed: %v", err)
+	}
+	accessor := p.Get()
+
+	// Valid override: the resolver must return a preresolved IP from the list.
+	params, err := resolver.MakeResolveParameters(accessor, "provider-id", "front.example-cdn.net")
+	if err != nil {
+		t.Fatalf("MakeResolveParameters failed: %v", err)
+	}
+	if params.PreresolvedDomain != "front.example-cdn.net" {
+		t.Fatalf("unexpected PreresolvedDomain: %s", params.PreresolvedDomain)
+	}
+	valid := map[string]bool{"203.0.113.10": true, "198.51.100.20": true}
+	if !valid[params.PreresolvedIPAddress] {
+		t.Fatalf("unexpected PreresolvedIPAddress: %s", params.PreresolvedIPAddress)
+	}
+
+	// Invalid override IPs are ignored; no preresolved value is set.
+	params, err = resolver.MakeResolveParameters(accessor, "provider-id", "bad.example-cdn.net")
+	if err != nil {
+		t.Fatalf("MakeResolveParameters failed: %v", err)
+	}
+	if params.PreresolvedIPAddress != "" {
+		t.Fatalf("expected no preresolved IP for invalid override, got: %s", params.PreresolvedIPAddress)
+	}
+
+	params, err = resolver.MakeResolveParameters(accessor, "provider-id", "other.example-cdn.net")
+	if err != nil {
+		t.Fatalf("MakeResolveParameters failed: %v", err)
+	}
+	if params.PreresolvedIPAddress != "" {
+		t.Fatalf("expected no preresolved IP for unknown domain, got: %s", params.PreresolvedIPAddress)
+	}
 }

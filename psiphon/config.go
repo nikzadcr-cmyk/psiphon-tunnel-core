@@ -606,6 +606,15 @@ type Config struct {
 	// embedded in the client binary.
 	ServerEntrySignaturePublicKey string `json:",omitempty"`
 
+	// FrontingIPOverrides specifies, for a given fronting dial address
+	// hostname, a list of IP addresses to dial in place of resolving the
+	// hostname. When set, fronted meek dials to the hostname will use one of
+	// these IPs (selected at random for each dial attempt) while preserving
+	// the original hostname for TLS SNI and certificate verification. This
+	// permits connecting to specific, reachable CDN edge IPs when DNS
+	// resolution or default edge selection is blocked.
+	FrontingIPOverrides map[string][]string `json:",omitempty"`
+
 	// ExchangeObfuscationKey is a base64-encoded, NaCl secretbox key used to
 	// obfuscate server info exchanges between clients.
 	// Required for the exchange functionality.
